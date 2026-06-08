@@ -1,0 +1,643 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8"/>
+<meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+<title>Certificate Generator – Dronashield Cyber Forensics</title>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/html2canvas/1.4.1/html2canvas.min.js"></script>
+<style>
+@import url('https://fonts.googleapis.com/css2?family=Playfair+Display:wght@700&family=Source+Sans+3:wght@300;400;600&display=swap');
+:root{--navy:#0f1f3d;--gold:#b8922a;--gold-light:#d4a93c;}
+*{box-sizing:border-box;margin:0;padding:0;}
+body{background:var(--navy);font-family:'Source Sans 3',sans-serif;color:#111;min-height:100vh;}
+
+/* TOP BAR */
+.topbar{background:linear-gradient(135deg,var(--navy) 0%,#1a3a6b 100%);padding:16px 32px;display:flex;align-items:center;gap:16px;border-bottom:2px solid var(--gold);}
+.topbar-logo{font-family:'Playfair Display',serif;color:var(--gold-light);font-size:1.2rem;}
+.topbar-sub{color:#aac;font-size:0.75rem;letter-spacing:.08em;text-transform:uppercase;}
+.topbar-right{margin-left:auto;display:flex;align-items:center;gap:12px;}
+.topbar-hint{color:#7a9cc0;font-size:0.72rem;letter-spacing:.06em;}
+.topbar-badge{background:var(--gold);color:var(--navy);font-size:0.68rem;font-weight:700;padding:4px 12px;border-radius:20px;letter-spacing:.1em;text-transform:uppercase;}
+
+/* SHELL */
+.shell{display:flex;min-height:calc(100vh - 62px);}
+
+/* SIDEBAR */
+.sidebar{width:340px;flex-shrink:0;background:#0b1628;border-right:1px solid #1e3050;padding:20px 18px;overflow-y:auto;max-height:calc(100vh - 62px);}
+.sidebar h3{font-size:.7rem;font-weight:700;letter-spacing:.12em;text-transform:uppercase;color:var(--gold);margin-bottom:14px;}
+.info-box{background:#0a1830;border:1px solid #1e3050;border-radius:8px;padding:12px 14px;margin-bottom:16px;}
+.info-box .tip{display:flex;align-items:flex-start;gap:8px;font-size:.75rem;color:#6a8cac;line-height:1.5;}
+.info-box .tip .icon{color:var(--gold-light);font-size:.9rem;flex-shrink:0;margin-top:1px;}
+
+/* Section dividers */
+.sec-title{font-size:.68rem;font-weight:700;letter-spacing:.1em;text-transform:uppercase;color:var(--gold-light);margin:18px 0 8px;display:flex;align-items:center;gap:8px;}
+.sec-title::after{content:'';flex:1;height:1px;background:#1e3050;}
+
+/* Input fields */
+.field-group{margin-bottom:10px;}
+.field-group label{display:block;font-size:.67rem;font-weight:600;letter-spacing:.07em;text-transform:uppercase;color:#5a7a9a;margin-bottom:4px;}
+.field-group input,.field-group textarea{
+  width:100%;background:#0f2040;border:1px solid #2a4070;border-radius:5px;
+  padding:6px 9px;font-size:.8rem;color:#e8e0c8;
+  font-family:'Times New Roman',Times,serif;
+  font-weight:700;
+  resize:vertical;min-height:36px;transition:border-color .2s;
+}
+.field-group textarea{min-height:56px;}
+.field-group input:focus,.field-group textarea:focus{outline:none;border-color:var(--gold);}
+
+/* Tick buttons */
+.tick-group{display:flex;flex-wrap:wrap;gap:6px;margin-bottom:6px;}
+.tick-btn{display:flex;align-items:center;gap:5px;padding:5px 9px;background:#0f2040;border:1px solid #2a4070;border-radius:5px;color:#8aaccc;font-size:.73rem;cursor:pointer;transition:all .18s;user-select:none;font-family:'Source Sans 3',sans-serif;}
+.tick-btn:hover{border-color:var(--gold);color:var(--gold-light);}
+.tick-btn.ticked{background:#1a3a5a;border-color:var(--gold);color:var(--gold-light);}
+.tick-btn .tb{width:13px;height:13px;border:1px solid currentColor;display:inline-flex;align-items:center;justify-content:center;font-size:10px;flex-shrink:0;border-radius:1px;}
+.algo-toggle-row{display:flex;gap:10px;margin-bottom:6px;}
+.algo-toggle-btn{flex:1;display:flex;align-items:center;gap:6px;padding:7px 10px;background:#0f2040;border:1px solid #2a4070;border-radius:5px;color:#8aaccc;font-size:.78rem;cursor:pointer;transition:all .18s;font-family:'Source Sans 3',sans-serif;font-weight:600;}
+.algo-toggle-btn:hover{border-color:var(--gold);color:var(--gold-light);}
+.algo-toggle-btn.ticked{background:#1a3a5a;border-color:var(--gold);color:var(--gold-light);}
+
+/* Hash rows */
+.hash-row{background:#0a1830;border:1px solid #1e3050;border-radius:8px;padding:10px 12px;margin-bottom:10px;}
+.hash-row-head{display:flex;justify-content:space-between;align-items:center;margin-bottom:8px;}
+.hash-row-num{font-size:.67rem;font-weight:700;color:var(--gold-light);text-transform:uppercase;letter-spacing:.1em;}
+.btn-del{background:transparent;border:none;color:#c66;cursor:pointer;font-size:.95rem;line-height:1;}
+.btn-add{width:100%;padding:7px;background:transparent;border:1px dashed #2a4070;border-radius:6px;color:#7a9cc0;font-size:.75rem;cursor:pointer;transition:all .2s;margin-top:2px;}
+.btn-add:hover{background:#1a3a6b;border-color:var(--gold);color:var(--gold-light);}
+.btn-generate{width:100%;margin-top:22px;padding:13px;background:linear-gradient(135deg,var(--gold) 0%,#d4a93c 100%);color:var(--navy);font-family:'Playfair Display',serif;font-size:.95rem;font-weight:700;border:none;border-radius:8px;cursor:pointer;letter-spacing:.05em;transition:all .25s;box-shadow:0 4px 20px rgba(184,146,42,.3);}
+.btn-generate:hover{transform:translateY(-1px);box-shadow:0 6px 28px rgba(184,146,42,.45);}
+
+/* PREVIEW */
+.preview-area{flex:1;background:#d8d4cc;overflow-y:auto;padding:28px 20px;display:flex;flex-direction:column;align-items:center;gap:20px;}
+.preview-label{color:#5a5040;font-size:.75rem;letter-spacing:.06em;text-align:center;}
+
+/* CERT PAGE */
+.cert-page{background:#fff;width:794px;min-height:1123px;padding:26px 34px 34px;font-family:'Times New Roman',Times,serif;font-size:11.5px;line-height:1.55;color:#111;box-shadow:0 4px 32px rgba(0,0,0,.22);position:relative;}
+
+/* EDITABLE — bold Times New Roman */
+[contenteditable]{
+  outline:none;cursor:text;
+  font-family:'Times New Roman',Times,serif !important;
+  font-weight:700 !important;
+  border-radius:2px;
+  transition:background .15s,box-shadow .15s;
+}
+[contenteditable]:hover{background:rgba(184,146,42,.09);box-shadow:0 0 0 1px rgba(184,146,42,.35);}
+[contenteditable]:focus{background:rgba(184,146,42,.14);box-shadow:0 0 0 1.5px rgba(184,146,42,.65);}
+.capturing [contenteditable]{background:transparent !important;box-shadow:none !important;}
+
+/* CERT STYLES */
+.cert-header{text-align:center;border-bottom:3px double #333;padding-bottom:10px;margin-bottom:10px;}
+.cert-header h1{font-size:20px;font-weight:900;letter-spacing:.03em;margin-bottom:2px;}
+.cert-header .sublines{font-size:9.5px;line-height:1.45;}
+.cert-header .addr{margin-top:2px;}
+.cert-title-box{text-align:center;margin:12px 0 6px;}
+.cert-title-box h2{font-size:13px;font-weight:900;text-transform:uppercase;border:2px solid #111;display:inline-block;padding:4px 18px;}
+.cert-part{text-align:center;font-weight:700;font-size:12px;margin:6px 0 2px;}
+.cert-sub{text-align:center;font-style:italic;font-size:11px;margin-bottom:12px;}
+.cert-body{font-size:11.5px;line-height:1.6;text-align:justify;}
+.cert-body p{margin-bottom:9px;}
+.src-row{margin:7px 0;font-size:11.5px;}
+.src-items{display:flex;gap:24px;margin-top:3px;flex-wrap:wrap;align-items:center;}
+.src-item{display:flex;align-items:center;gap:3px;cursor:pointer;user-select:none;}
+.src-item .box{display:inline-block;width:13px;height:13px;border:1px solid #444;text-align:center;line-height:12px;font-size:11px;flex-shrink:0;}
+.src-other{margin-top:4px;display:flex;align-items:baseline;gap:4px;}
+.src-other-line{border-bottom:1px solid #333;display:inline-block;min-width:130px;}
+.cert-table{width:100%;border-collapse:collapse;margin:12px 0;font-size:11px;}
+.cert-table th,.cert-table td{border:1px solid #333;padding:6px 10px;text-align:center;vertical-align:middle;}
+.cert-table th{font-weight:700;background:#f2f2f2;}
+.cert-table td.left{text-align:left;}
+.cert-table td.num{width:50px;}
+.cert-table td.dev{width:130px;font-weight:700;}
+.hash-table{width:100%;border-collapse:collapse;margin:10px 0;font-size:9.8px;word-break:break-all;}
+.hash-table th,.hash-table td{border:1px solid #333;padding:5px 7px;vertical-align:top;}
+.hash-table th{font-weight:700;background:#f2f2f2;text-align:center;}
+.hash-table td{font-family:'Courier New',monospace;}
+.cert-signature{text-align:right;font-weight:700;margin-top:28px;font-size:12px;}
+.algo-box{margin:10px 0 10px 16px;}
+.algo-row{display:flex;align-items:baseline;gap:6px;margin-bottom:6px;}
+.chk-box{border:1px solid #555;width:14px;height:14px;display:inline-block;flex-shrink:0;text-align:center;line-height:13px;font-size:11px;cursor:pointer;}
+.chk-val{font-family:'Courier New',monospace;font-size:10.5px;letter-spacing:.04em;}
+.chk-pair{margin:6px 0 6px 20px;}
+.final-sig{font-weight:700;font-size:12px;margin:24px 0 50px;}
+.final-meta{font-size:11px;line-height:1.7;margin-top:12px;}
+
+/* Spinner */
+#spinner{display:none;position:fixed;inset:0;background:rgba(10,20,40,.85);z-index:9999;flex-direction:column;align-items:center;justify-content:center;gap:16px;}
+#spinner.show{display:flex;}
+.spin-ring{width:52px;height:52px;border:4px solid #1a3a6b;border-top-color:var(--gold);border-radius:50%;animation:spin .9s linear infinite;}
+@keyframes spin{to{transform:rotate(360deg);}}
+.spin-text{color:var(--gold-light);font-family:'Source Sans 3',sans-serif;font-size:.9rem;letter-spacing:.08em;}
+</style>
+</head>
+<body>
+
+<div class="topbar">
+  <div>
+    <div class="topbar-logo">DRONASHIELD CYBER FORENSICS PVT. LTD.</div>
+    <div class="topbar-sub">Certificate u/s. 63(4)(c) — Generator</div>
+  </div>
+  <div class="topbar-right">
+    <span class="topbar-hint">✏ Fill the sidebar OR click any text on the certificate to edit directly</span>
+    <span class="topbar-badge">Internal Tool</span>
+  </div>
+</div>
+
+<div class="shell">
+
+<!-- ═══════════ SIDEBAR ═══════════ -->
+<aside class="sidebar">
+  <h3>Fill In Details</h3>
+  <div class="info-box">
+    <div class="tip"><span class="icon">✏</span><span>Type in any field below — it updates the certificate live. Or click any text directly on the certificate pages.</span></div>
+    <div class="tip" style="margin-top:7px;"><span class="icon">☑</span><span>Use toggle buttons to tick checkboxes on the certificate.</span></div>
+    <div class="tip" style="margin-top:7px;"><span class="icon">⬇</span><span>Hit <b style="color:var(--gold-light);">Generate PDF</b> to download all 3 pages.</span></div>
+  </div>
+
+  <!-- ── PART A ── -->
+  <div class="sec-title">Part A — Party Details (Page 1)</div>
+  <div class="field-group"><label>Full Name</label>
+    <input id="sb_pA_name" value="Anil Pawar" oninput="syncField('sb_pA_name','pA_name')"></div>
+  <div class="field-group"><label>Son / Daughter of</label>
+    <input id="sb_pA_parent" value="Vasant Pawar" oninput="syncField('sb_pA_parent','pA_parent')"></div>
+  <div class="field-group"><label>Residential Address</label>
+    <textarea id="sb_pA_address" oninput="syncField('sb_pA_address','pA_address')">S/O Vasant Pawar, Near Indrayani college, Siddharth Nagar, Chakan road, Talegaon station, Talegaon Dabhade, Dist Pune, Maharashtra. 410507</textarea></div>
+  <div class="field-group"><label>Used By / Belonging To</label>
+    <input id="sb_pA_usedBy" value="Anil Pawar" oninput="syncField('sb_pA_usedBy','pA_usedBy')"></div>
+  <div class="field-group"><label>Device Type</label>
+    <input id="sb_pA_devType" value="Mobile Phone" oninput="syncField('sb_pA_devType','pA_devType')"></div>
+  <div class="field-group"><label>Make / Model / Color / IMEI</label>
+    <textarea id="sb_pA_makeModel" oninput="syncField('sb_pA_makeModel','pA_makeModel')">Model Number: Galaxy Z Fold6
+Model Name: SM-F956B/DS
+IMEI 1 No: 355566790199039
+IMEI 2 No: 355933710199038</textarea></div>
+  <div class="field-group"><label>Point 5 — Evidence Description</label>
+    <textarea id="sb_pA_evidence" oninput="syncField('sb_pA_evidence','pA_evidence')">5) The digital record in question comprises the audio call recording evidence provided by Mr. Anil Pawar in the present matter, which has been subjected to forensic examination and analysis. The complete details of the source media/device, as made available, have been provided above.</textarea></div>
+  <div class="field-group"><label>Signature (bottom right)</label>
+    <input id="sb_pA_sig" value="Anil Pawar" oninput="syncField('sb_pA_sig','pA_sig')"></div>
+
+  <div class="sec-title">Part A — Source Device Tick</div>
+  <div style="font-size:.67rem;color:#5a7a9a;margin-bottom:6px;letter-spacing:.06em;">Para 2 — tick the source:</div>
+  <div class="tick-group" id="sb_srcA">
+    <button class="tick-btn" onclick="sbTick('srcA','Computer/Storage Media',this)"><span class="tb">□</span>Computer/Storage Media</button>
+    <button class="tick-btn" onclick="sbTick('srcA','DVR',this)"><span class="tb">□</span>DVR</button>
+    <button class="tick-btn ticked" onclick="sbTick('srcA','Mobile',this)"><span class="tb">☑</span>Mobile</button>
+    <button class="tick-btn" onclick="sbTick('srcA','Flash Drive',this)"><span class="tb">□</span>Flash Drive</button>
+    <button class="tick-btn" onclick="sbTick('srcA','CD/DVD',this)"><span class="tb">□</span>CD/DVD</button>
+    <button class="tick-btn" onclick="sbTick('srcA','Server',this)"><span class="tb">□</span>Server</button>
+  </div>
+  <div class="tick-group" style="margin-top:4px;">
+    <button class="tick-btn" onclick="sbTickFree(this,'srcA_Cloud')"><span class="tb">□</span>Cloud</button>
+    <button class="tick-btn" onclick="sbTickFree(this,'srcA_Other')"><span class="tb">□</span>Other</button>
+  </div>
+
+  <div class="sec-title">Part A — Point 4 Tick</div>
+  <div style="font-size:.67rem;color:#5a7a9a;margin-bottom:6px;letter-spacing:.06em;">Owned / Maintained / Managed / Operated:</div>
+  <div class="tick-group" id="sb_own">
+    <button class="tick-btn" onclick="sbTickFree(this,'own_Owned')"><span class="tb">□</span>Owned</button>
+    <button class="tick-btn" onclick="sbTickFree(this,'own_Maintained')"><span class="tb">□</span>Maintained</button>
+    <button class="tick-btn" onclick="sbTickFree(this,'own_Managed')"><span class="tb">□</span>Managed</button>
+    <button class="tick-btn" onclick="sbTickFree(this,'own_Operated')"><span class="tb">□</span>Operated</button>
+  </div>
+
+  <!-- ── PART B ── -->
+  <div class="sec-title">Part B — Expert Details (Page 2)</div>
+  <div class="field-group"><label>Expert Name</label>
+    <input id="sb_pB_expert" value="Mangesh Khandagale" oninput="syncField('sb_pB_expert','pB_expert')"></div>
+  <div class="field-group"><label>Son / Daughter of</label>
+    <input id="sb_pB_parent" value="Ramdas Khandagale" oninput="syncField('sb_pB_parent','pB_parent')"></div>
+  <div class="field-group"><label>Designation / Role</label>
+    <textarea id="sb_pB_role" oninput="syncField('sb_pB_role','pB_role')">Director and Cyber Crime Expert of Dronashield Cyber Forensics Pvt. Ltd.</textarea></div>
+  <div class="field-group"><label>Device Type (Part B table)</label>
+    <input id="sb_pB_devType" value="USB Pen Drive" oninput="syncField('sb_pB_devType','pB_devType')"></div>
+  <div class="field-group"><label>Make / Model / Serial No.</label>
+    <textarea id="sb_pB_makeModel" oninput="syncField('sb_pB_makeModel','pB_makeModel')">Make: EVM Company
+Drive Model: VendorCo ProductCode USB Device
+Serial Number: 2773411232127214950</textarea></div>
+  <div class="field-group"><label>Drive / Media Label</label>
+    <input id="sb_pB_driveLabel" value="EVM Company's Pen Drive (8GB)" oninput="syncField('sb_pB_driveLabel','pB_driveLabel')"></div>
+  <div class="field-group"><label>Exhibit Label (e.g. EX-01)</label>
+    <input id="sb_pB_exhibit" value="EX-01" oninput="syncFieldMulti('sb_pB_exhibit',['pB_exhibit','pB_exhibit2'])"></div>
+  <div class="field-group"><label>Hash Verification Tool</label>
+    <input id="sb_pB_hashTool" value="Exterro FTK Imager Version 4.7.3.81" oninput="syncField('sb_pB_hashTool','pB_hashTool')"></div>
+
+  <div class="sec-title">Part B — Source Device Tick</div>
+  <div style="font-size:.67rem;color:#5a7a9a;margin-bottom:6px;letter-spacing:.06em;">Para 2 — tick the source:</div>
+  <div class="tick-group" id="sb_srcB">
+    <button class="tick-btn" onclick="sbTick('srcB','Computer/Storage Media',this)"><span class="tb">□</span>Computer/Storage Media</button>
+    <button class="tick-btn" onclick="sbTick('srcB','DVR',this)"><span class="tb">□</span>DVR</button>
+    <button class="tick-btn" onclick="sbTick('srcB','Mobile',this)"><span class="tb">□</span>Mobile</button>
+    <button class="tick-btn ticked" onclick="sbTick('srcB','Flash Drive',this)"><span class="tb">☑</span>Flash Drive</button>
+    <button class="tick-btn" onclick="sbTick('srcB','CD/DVD',this)"><span class="tb">□</span>CD/DVD</button>
+    <button class="tick-btn" onclick="sbTick('srcB','Server',this)"><span class="tb">□</span>Server</button>
+  </div>
+  <div class="tick-group" style="margin-top:4px;">
+    <button class="tick-btn" onclick="sbTickFree(this,'srcB_Cloud')"><span class="tb">□</span>Cloud</button>
+    <button class="tick-btn" onclick="sbTickFree(this,'srcB_Other')"><span class="tb">□</span>Other</button>
+  </div>
+
+  <!-- ── PAGE 3 ── -->
+  <div class="sec-title">Page 3 — Checksums</div>
+  <div class="field-group"><label>Exhibit Label (Page 3)</label>
+    <input id="sb_pC_exhibit" value="EX-01" oninput="syncField('sb_pC_exhibit','pC_exhibit')"></div>
+  <div class="field-group"><label>MD5 Checksum</label>
+    <input id="sb_pC_md5" value="c606e57a3354607b6da59f2213950e80" oninput="syncField('sb_pC_md5','pC_md5')"></div>
+  <div class="field-group"><label>SHA1 Checksum</label>
+    <input id="sb_pC_sha1" value="50462fab78c22db2d70864c60ec088ba030aba47" oninput="syncField('sb_pC_sha1','pC_sha1')"></div>
+  <div class="field-group"><label>Date</label>
+    <input id="sb_pC_date" value="28/04/2026" oninput="syncField('sb_pC_date','pC_date')"></div>
+  <div class="field-group"><label>Time (IST)</label>
+    <input id="sb_pC_time" value="17:30 HRS" oninput="syncField('sb_pC_time','pC_time')"></div>
+  <div class="field-group"><label>Place</label>
+    <input id="sb_pC_place" value="PUNE" oninput="syncField('sb_pC_place','pC_place')"></div>
+
+  <div class="sec-title">Page 3 — Algorithm Tick</div>
+  <div class="algo-toggle-row">
+    <button class="algo-toggle-btn" id="sb_md5btn" onclick="sbAlgoTick('md5')"><span class="tb" id="sb_md5box">□</span> MD5</button>
+    <button class="algo-toggle-btn" id="sb_sha1btn" onclick="sbAlgoTick('sha1')"><span class="tb" id="sb_sha1box">□</span> SHA1</button>
+  </div>
+
+  <!-- ── HASH ROWS ── -->
+  <div class="sec-title">File Hash Rows (Page 2 Table)</div>
+  <div id="hashRows"></div>
+  <button class="btn-add" onclick="addHashRow()">+ Add File Hash Row</button>
+
+  <button class="btn-generate" onclick="generatePDF()">⬇ Generate &amp; Download PDF</button>
+</aside>
+
+<!-- ═══════════ PREVIEW ═══════════ -->
+<div class="preview-area">
+  <div class="preview-label">Sidebar fields sync live ↔ Click any bold text on the certificate to also edit it directly</div>
+
+  <!-- ══ PAGE 1 ══ -->
+  <div class="cert-page" id="certPage1">
+    <div class="cert-header">
+      <h1>DRONASHIELD CYBER FORENSICS PVT. LTD.</h1>
+      <div class="sublines">
+        <span contenteditable>CIN: U62099PN2025PTC238517 &nbsp;GSTNO:27AALCD4427A1ZX &nbsp;Udyam-Reg: UDYAM-MH-26-0859109</span><br>
+        <span contenteditable>Forensic Backup, Cloud backup, Data Recovery, Data Analysis, Search/Survey services for Law Enforcement Agencies,</span><br>
+        <span contenteditable>Mobile Password unlocking, Disk acquisition, SOC Service, VAPT Services &amp; Cyber Security Training and Awareness</span><br>
+        <div class="addr"><span contenteditable>Address: Office No 26, Shroff Suyash Mall, Baner-Mahalunge Road, Pune. 411069</span></div>
+        <span contenteditable>Contact: +91 8855010112/ +91 9307717060 &nbsp;Email: contact@dronashield.com</span>
+      </div>
+    </div>
+
+    <div class="cert-title-box"><h2>CERTIFICATE U/S. 63(4)(c) OF BHARATIYA SAKSHYA ADHINIYAM 2023</h2></div>
+    <div class="cert-part">Part A</div>
+    <div class="cert-sub">(To be filled by the Party)</div>
+
+    <div class="cert-body">
+      <p>1) I, <span contenteditable id="pA_name" oninput="backSync('pA_name','sb_pA_name')">Anil Pawar</span>, Son of <span contenteditable id="pA_parent" oninput="backSync('pA_parent','sb_pA_parent')">Vasant Pawar</span> residing <span contenteditable id="pA_address" oninput="backSync('pA_address','sb_pA_address')">S/O Vasant Pawar, Near Indrayani college, Siddharth Nagar, Chakan road, Talegaon station, Talegaon Dabhade, Dist Pune, Maharashtra. 410507</span> do hereby solemnly affirm and sincerely state and submit as follows:</p>
+
+      <p>2) I have produced electronic record/output of the digital record taken from the following device/digital record source (tick mark):</p>
+      <div class="src-row">
+        <div class="src-items" id="srcA">
+          <span class="src-item" onclick="toggleSrc(this,'srcA')"><span class="box">□</span> Computer/Storage Media</span>
+          <span class="src-item" onclick="toggleSrc(this,'srcA')"><span class="box">□</span> DVR</span>
+          <span class="src-item" onclick="toggleSrc(this,'srcA')"><span class="box">☑</span> Mobile</span>
+          <span class="src-item" onclick="toggleSrc(this,'srcA')"><span class="box">□</span> Flash Drive</span>
+          <span class="src-item" onclick="toggleSrc(this,'srcA')"><span class="box">□</span> CD/DVD</span>
+          <span class="src-item" onclick="toggleSrc(this,'srcA')"><span class="box">□</span> Server</span>
+        </div>
+        <div class="src-other">
+          <span class="src-item" id="srcA_Cloud" onclick="freeToggle(this)"><span class="box">□</span> Cloud</span>
+          &nbsp;&nbsp;
+          <span class="src-item" id="srcA_Other" onclick="freeToggle(this)"><span class="box">□</span> Other</span>
+          &nbsp;&nbsp;If Other Please Specify <span class="src-other-line" contenteditable>&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;</span>
+        </div>
+      </div>
+
+      <table class="cert-table" style="margin:14px 0;">
+        <thead>
+          <tr>
+            <th>S. No</th>
+            <th>Type of Device<br>(Computer/Mobile<br>/Pen Drive/Other)</th>
+            <th>Make/Model/Color/IMEI</th>
+            <th>Used by / Belonging to</th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr>
+            <td class="num" contenteditable>1</td>
+            <td class="dev" contenteditable id="pA_devType" oninput="backSync('pA_devType','sb_pA_devType')">Mobile Phone</td>
+            <td class="left" contenteditable id="pA_makeModel" style="white-space:pre-wrap;" oninput="backSync('pA_makeModel','sb_pA_makeModel')">Model Number: Galaxy Z Fold6
+Model Name: SM-F956B/DS
+IMEI 1 No: 355566790199039
+IMEI 2 No: 355933710199038</td>
+            <td contenteditable id="pA_usedBy" oninput="backSync('pA_usedBy','sb_pA_usedBy')">Anil Pawar</td>
+          </tr>
+        </tbody>
+      </table>
+
+      <p contenteditable>3) The digital device or the digital record source was under lawful control and was regularly used for creating, storing, or processing information in the ordinary course of activities and during this period, the computer or the communication device was working properly and the relevant information was regularly fed into the computer during the ordinary course of business.</p>
+
+      <p>4) The digital device or the source of the digital record is:<br>
+      <span id="own_span_Owned">□</span> Owned &nbsp;&nbsp;<span id="own_span_Maintained">□</span> Maintained &nbsp;&nbsp;<span id="own_span_Managed">□</span> Managed &nbsp;&nbsp;<span id="own_span_Operated">□</span> Operated &nbsp;&nbsp;by <span style="border-bottom:1px solid #333;display:inline-block;min-width:90px;" contenteditable>&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;</span></p>
+
+      <p contenteditable id="pA_evidence" oninput="backSync('pA_evidence','sb_pA_evidence')">5) The digital record in question comprises the audio call recording evidence provided by Mr. Anil Pawar in the present matter, which has been subjected to forensic examination and analysis. The complete details of the source media/device, as made available, have been provided above.</p>
+    </div>
+
+    <div class="cert-signature" contenteditable id="pA_sig" oninput="backSync('pA_sig','sb_pA_sig')">Anil Pawar</div>
+  </div>
+
+  <!-- ══ PAGE 2 ══ -->
+  <div class="cert-page" id="certPage2">
+    <div class="cert-header">
+      <h1>DRONASHIELD CYBER FORENSICS PVT. LTD.</h1>
+      <div class="sublines">
+        <span contenteditable>CIN: U62099PN2025PTC238517 &nbsp;GSTNO:27AALCD4427A1ZX &nbsp;Udyam-Reg: UDYAM-MH-26-0859109</span><br>
+        <span contenteditable>Forensic Backup, Cloud backup, Data Recovery, Data Analysis, Search/Survey services for Law Enforcement Agencies,</span><br>
+        <span contenteditable>Mobile Password unlocking, Disk acquisition, SOC Service, VAPT Services &amp; Cyber Security Training and Awareness</span><br>
+        <div class="addr"><span contenteditable>Address: Office No 26, Shroff Suyash Mall, Baner-Mahalunge Road, Pune. 411069</span></div>
+        <span contenteditable>Contact: +91 8855010112/ +91 9307717060 &nbsp;Email: contact@dronashield.com</span>
+      </div>
+    </div>
+
+    <div class="cert-title-box"><h2>CERTIFICATE U/S. 63(4)(c) OF BHARATIYA SAKSHYA ADHINIYAM 2023</h2></div>
+    <div class="cert-part">Part B</div>
+    <div class="cert-sub">(To be filled by the Expert)</div>
+
+    <div class="cert-body">
+      <p>1) I, <span contenteditable id="pB_expert" oninput="backSync('pB_expert','sb_pB_expert')">Mangesh Khandagale</span>, Son/Daughter of <span contenteditable id="pB_parent" oninput="backSync('pB_parent','sb_pB_parent')">Ramdas Khandagale</span>, <span contenteditable id="pB_role" oninput="backSync('pB_role','sb_pB_role')">Director and Cyber Crime Expert of Dronashield Cyber Forensics Pvt. Ltd.</span> do hereby solemnly affirm and sincerely state and submit as follows:</p>
+
+      <p>2) The produced electronic record/output of the digital record are obtained from the following device/digital record source (tick mark):</p>
+      <div class="src-row">
+        <div class="src-items" id="srcB">
+          <span class="src-item" onclick="toggleSrc(this,'srcB')"><span class="box">□</span> Computer/Storage Media</span>
+          <span class="src-item" onclick="toggleSrc(this,'srcB')"><span class="box">□</span> DVR</span>
+          <span class="src-item" onclick="toggleSrc(this,'srcB')"><span class="box">□</span> Mobile</span>
+          <span class="src-item" onclick="toggleSrc(this,'srcB')"><span class="box">☑</span> Flash Drive</span>
+          <span class="src-item" onclick="toggleSrc(this,'srcB')"><span class="box">□</span> CD/DVD</span>
+          <span class="src-item" onclick="toggleSrc(this,'srcB')"><span class="box">□</span> Server</span>
+        </div>
+        <div class="src-other">
+          <span class="src-item" id="srcB_Cloud" onclick="freeToggle(this)"><span class="box">□</span> Cloud</span>
+          &nbsp;&nbsp;
+          <span class="src-item" id="srcB_Other" onclick="freeToggle(this)"><span class="box">□</span> Other</span>
+          &nbsp;&nbsp;If Other Please Specify <span class="src-other-line" contenteditable>&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;</span>
+        </div>
+      </div>
+
+      <table class="cert-table" style="margin:12px 0;">
+        <thead>
+          <tr>
+            <th>S. No</th>
+            <th>Type of Device<br>(Computer/Mobile /Pen Drive/Other)</th>
+            <th>Make/Model/SN</th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr>
+            <td class="num" contenteditable>1</td>
+            <td class="dev" contenteditable id="pB_devType" oninput="backSync('pB_devType','sb_pB_devType')">USB Pen Drive</td>
+            <td class="left" contenteditable id="pB_makeModel" style="white-space:pre-wrap;" oninput="backSync('pB_makeModel','sb_pB_makeModel')">Make: EVM Company
+Drive Model: VendorCo ProductCode USB Device
+Serial Number: 2773411232127214950</td>
+          </tr>
+        </tbody>
+      </table>
+
+      <p>Brief Description of <span contenteditable id="pB_driveLabel" oninput="backSync('pB_driveLabel','sb_pB_driveLabel')">EVM Company's Pen Drive (8GB)</span> labelled as "<span contenteditable id="pB_exhibit" oninput="backSync('pB_exhibit','sb_pB_exhibit')">EX-01</span>" as follows:</p>
+      <ul style="margin:6px 0 6px 22px;font-size:11.5px;">
+        <li contenteditable style="margin-bottom:6px;text-align:justify;">The EVM make Pen Drive having storage capacity of 8 GB contains the audio call recording file, the corresponding forensic analysis report, transcript document, and related analysis project files along with associated system-generated files, all pertaining to the present case. All files are stored within the folder "CR-233-2023". The contents were examined and found relevant to the case.</li>
+        <li style="margin-bottom:6px;text-align:justify;">The hash value of the said 8 GB EVM Pen Drive has been generated and verified using <span contenteditable id="pB_hashTool" oninput="backSync('pB_hashTool','sb_pB_hashTool')">Exterro FTK Imager Version 4.7.3.81</span> to ensure the integrity and authenticity of the electronic record</li>
+      </ul>
+
+      <p>3) I state that the <b>FILE HASH</b> values of <span contenteditable id="pB_exhibit2">EX-01</span> the electronic/digital record/s is:</p>
+      <table class="hash-table">
+        <thead><tr><th style="width:22%">MD5</th><th style="width:22%">SHA1</th><th>File Names</th></tr></thead>
+        <tbody id="v_hashBody"></tbody>
+      </table>
+    </div>
+  </div>
+
+  <!-- ══ PAGE 3 ══ -->
+  <div class="cert-page" id="certPage3">
+    <div class="cert-header">
+      <h1>DRONASHIELD CYBER FORENSICS PVT. LTD.</h1>
+      <div class="sublines">
+        <span contenteditable>CIN: U62099PN2025PTC238517 &nbsp;GSTNO:27AALCD4427A1ZX &nbsp;Udyam-Reg: UDYAM-MH-26-0859109</span><br>
+        <span contenteditable>Forensic Backup, Cloud backup, Data Recovery, Data Analysis, Search/Survey services for Law Enforcement Agencies,</span><br>
+        <span contenteditable>Mobile Password unlocking, Disk acquisition, SOC Service, VAPT Services &amp; Cyber Security Training and Awareness</span><br>
+        <div class="addr"><span contenteditable>Address: Office No 26, Shroff Suyash Mall, Baner-Mahalunge Road, Pune. 411069</span></div>
+        <span contenteditable>Contact: +91 8855010112/ +91 9307717060 &nbsp;Email: contact@dronashield.com</span>
+      </div>
+    </div>
+
+    <div class="cert-body" style="margin-top:18px;">
+      <p contenteditable>I state that the HASH value/s of the electronic/digital record/s is obtained through the following algorithm:</p>
+      <div class="algo-box">
+        <div class="algo-row">
+          <span class="chk-box" id="md5chk" onclick="this.textContent=this.textContent===''?'✓':''"></span>
+          <b>MD5:</b> <span contenteditable class="chk-val" id="pC_md5algo"></span>
+        </div>
+        <div class="algo-row">
+          <span class="chk-box" id="sha1chk" onclick="this.textContent=this.textContent===''?'✓':''"></span>
+          <b>SHA1:</b> <span contenteditable class="chk-val" id="pC_sha1algo"></span>
+        </div>
+      </div>
+
+      <p>4) I state that the <b>EVM Pen Drive HASH VALUE</b> of <span contenteditable id="pC_exhibit" oninput="backSync('pC_exhibit','sb_pC_exhibit')">EX-01</span> the Electronic/digital record/s is</p>
+      <div class="chk-pair">
+        <div><b>MD5 Checksum :</b> <span contenteditable class="chk-val" id="pC_md5" oninput="backSync('pC_md5','sb_pC_md5')">c606e57a3354607b6da59f2213950e80</span></div>
+        <div><b>SHA1 Checksum:</b> <span contenteditable class="chk-val" id="pC_sha1" oninput="backSync('pC_sha1','sb_pC_sha1')">50462fab78c22db2d70864c60ec088ba030aba47</span></div>
+      </div>
+
+      <p contenteditable style="margin-top:12px;">5) Details of devices in which the produced electronic record / output of the digital record have been acquired are as follows:</p>
+
+      <p contenteditable style="margin-top:10px;">This 63(4)(c) Certificate is issued along with the data of the above-mentioned EVM Company's Pen Drive (8GB) of the veracity and correctness of the information furnished in respect of the above-said data. Further certified that conditions as laid down in of "<b>BHARATIYA SAKSHYA ADHINIYAM</b>, 2023" regarding the admissibility of computer output have been complied within all aspects.</p>
+
+      <div class="final-sig">DRONASHIELD CYBER FORENSICS PRIVATE LIMITED.</div>
+
+      <div class="final-meta">
+        DATE : <span contenteditable id="pC_date" oninput="backSync('pC_date','sb_pC_date')">28/04/2026</span><br>
+        TIME (IST) : <span contenteditable id="pC_time" oninput="backSync('pC_time','sb_pC_time')">17:30 HRS</span><br>
+        PLACE : <span contenteditable id="pC_place" oninput="backSync('pC_place','sb_pC_place')">PUNE</span>
+      </div>
+    </div>
+  </div>
+
+</div><!-- /preview-area -->
+</div><!-- /shell -->
+
+<div id="spinner">
+  <div class="spin-ring"></div>
+  <div class="spin-text">Generating PDF — please wait…</div>
+</div>
+
+<script>
+/* ══ Hash Rows Data ══ */
+let hashRows = [
+  { md5:'990dbc39c4fcc1a2\nc62aa912c549d7fd', sha1:'9aadec99545b1cf34577\n8f65940dc0d58c10121f', file:'\\\\.\\PHYSICALDRIVE1\\Partition 1 [7679MB]\n\\EVMUSB2PD [FAT32]\\[root]\\CR-233-2023\\Audio_Forensic_Report_CR-233-2023.pdf' },
+  { md5:'f35eb435d0de9411\n9f8c6bb6eb44bb03', sha1:'38b6bf9b874a42254b8a\n11e0c5bf25ae1e53037c', file:'\\\\.\\PHYSICALDRIVE1\\Partition 1 [7679MB]\\EVMUSB2PD [FAT32]\\[root]\\CR-233-2023\\Call recording +919011054000_260119_122841.aup3' },
+  { md5:'177a77ed16e5ca53\n98992b0509e03262', sha1:'c69f93b1f5ead9c0fab56\n6193037b47d98627525', file:'\\\\.\\PHYSICALDRIVE1\\Partition 1 [7679MB]\n\\EVMUSB2PD [FAT32]\\[root]\\CR-233-2023\\Call recording +919011054000_260119_122841.aup3-shm' },
+  { md5:'df0f0c72c066fc05d\n650c20bff944aed', sha1:'348d3601396b01b4a0ee\nc9bd26cedfb663c0d2b5', file:'\\\\.\\PHYSICALDRIVE1\\Partition 1 [7679MB]\n\\EVMUSB2PD [FAT32]\\[root]\\CR-233-2023\\Call recording +919011054000_260119_122841.aup3-wal' },
+  { md5:'5c0020ee9181a1f34\n791b83183165f31', sha1:'0f32568b1de91d1af2156\na8ef00c6fbee08a62ba', file:'\\\\.\\PHYSICALDRIVE1\\Partition 1 [7679MB]\n\\EVMUSB2PD [FAT32]\\[root]\\CR-233-2023\\Call recording +919011054000_260119_122841.m4a' },
+  { md5:'f671dd5441f2d699e2f\n95bed69687868', sha1:'8f386a72637966cb52bd22\n20dc29d0ba4d9dc0b6', file:'\\\\.\\PHYSICALDRIVE1\\Partition 1 [7679MB]\\EVMUSB2PD [FAT32]\\[root]\\CR-233-2023\\Transcript.pdf' },
+];
+
+/* ══ Sidebar → Certificate sync ══ */
+function syncField(sbId, certId) {
+  const sbEl = document.getElementById(sbId);
+  const certEl = document.getElementById(certId);
+  if (!sbEl || !certEl) return;
+  certEl.textContent = sbEl.value;
+}
+function syncFieldMulti(sbId, certIds) {
+  const sbEl = document.getElementById(sbId);
+  if (!sbEl) return;
+  certIds.forEach(id => {
+    const el = document.getElementById(id);
+    if (el) el.textContent = sbEl.value;
+  });
+}
+
+/* ══ Certificate → Sidebar back-sync ══ */
+function backSync(certId, sbId) {
+  const certEl = document.getElementById(certId);
+  const sbEl = document.getElementById(sbId);
+  if (!certEl || !sbEl) return;
+  sbEl.value = certEl.textContent;
+}
+
+/* ══ In-cert tick toggle (single-select per group) ══ */
+function toggleSrc(el, groupId) {
+  document.getElementById(groupId).querySelectorAll('.src-item .box').forEach(b => b.textContent = '□');
+  el.querySelector('.box').textContent = '☑';
+  // Sync sidebar
+  const label = el.textContent.trim();
+  document.querySelectorAll('#sb_' + groupId + ' .tick-btn').forEach(b => {
+    const match = b.textContent.trim() === label;
+    b.classList.toggle('ticked', match);
+    b.querySelector('.tb').textContent = match ? '☑' : '□';
+  });
+}
+
+/* ══ Free toggle (Cloud/Other independent) ══ */
+function freeToggle(el) {
+  const box = el.querySelector('.box');
+  box.textContent = box.textContent === '□' ? '☑' : '□';
+}
+
+/* ══ Sidebar source tick → cert sync ══ */
+function sbTick(group, label, btn) {
+  document.querySelectorAll('#sb_' + group + ' .tick-btn').forEach(b => {
+    b.classList.remove('ticked'); b.querySelector('.tb').textContent = '□';
+  });
+  btn.classList.add('ticked'); btn.querySelector('.tb').textContent = '☑';
+  const certGroup = document.getElementById(group);
+  if (certGroup) {
+    certGroup.querySelectorAll('.src-item').forEach(s => {
+      const txt = s.textContent.trim();
+      s.querySelector('.box').textContent = (txt === label) ? '☑' : '□';
+    });
+  }
+}
+
+/* ══ Sidebar free tick → cert sync ══ */
+function sbTickFree(btn, key) {
+  const isTicked = btn.classList.toggle('ticked');
+  btn.querySelector('.tb').textContent = isTicked ? '☑' : '□';
+  const map = {
+    srcA_Cloud:'srcA_Cloud', srcA_Other:'srcA_Other',
+    srcB_Cloud:'srcB_Cloud', srcB_Other:'srcB_Other',
+  };
+  if (map[key]) {
+    const el = document.getElementById(map[key]);
+    if (el) el.querySelector('.box').textContent = isTicked ? '☑' : '□';
+  }
+  const ownMap = { own_Owned:'Owned', own_Maintained:'Maintained', own_Managed:'Managed', own_Operated:'Operated' };
+  if (ownMap[key]) {
+    const span = document.getElementById('own_span_' + ownMap[key]);
+    if (span) span.textContent = isTicked ? '☑' : '□';
+  }
+}
+
+/* ══ Algorithm tick (Page 3) ══ */
+function sbAlgoTick(which) {
+  const btn = document.getElementById('sb_' + which + 'btn');
+  const box = document.getElementById('sb_' + which + 'box');
+  const certBox = document.getElementById(which + 'chk');
+  const isTicked = btn.classList.toggle('ticked');
+  box.textContent = isTicked ? '☑' : '□';
+  if (certBox) certBox.textContent = isTicked ? '✓' : '';
+}
+
+/* ══ Hash sidebar render ══ */
+function escH(s){ return (s||'').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;'); }
+
+function renderHashSidebar() {
+  const c = document.getElementById('hashRows');
+  c.innerHTML = '';
+  hashRows.forEach((row, i) => {
+    const d = document.createElement('div');
+    d.className = 'hash-row';
+    d.innerHTML = `
+      <div class="hash-row-head">
+        <span class="hash-row-num">Row ${i+1}</span>
+        <button class="btn-del" onclick="delHashRow(${i})">✕</button>
+      </div>
+      <div class="field-group"><label>MD5</label><textarea oninput="hashRows[${i}].md5=this.value;renderHashPreview()">${escH(row.md5)}</textarea></div>
+      <div class="field-group"><label>SHA1</label><textarea oninput="hashRows[${i}].sha1=this.value;renderHashPreview()">${escH(row.sha1)}</textarea></div>
+      <div class="field-group"><label>File Path</label><textarea oninput="hashRows[${i}].file=this.value;renderHashPreview()">${escH(row.file)}</textarea></div>`;
+    c.appendChild(d);
+  });
+  renderHashPreview();
+}
+
+function renderHashPreview() {
+  document.getElementById('v_hashBody').innerHTML = hashRows.map(r => `
+    <tr>
+      <td style="font-family:monospace;font-size:9.5px;white-space:pre-wrap;">${escH(r.md5)}</td>
+      <td style="font-family:monospace;font-size:9.5px;white-space:pre-wrap;">${escH(r.sha1)}</td>
+      <td style="font-size:9.5px;white-space:pre-wrap;">${escH(r.file)}</td>
+    </tr>`).join('');
+}
+
+function addHashRow() { hashRows.push({md5:'',sha1:'',file:''}); renderHashSidebar(); }
+function delHashRow(i) { hashRows.splice(i,1); renderHashSidebar(); }
+
+/* ══ Init ══ */
+renderHashSidebar();
+
+/* ══ PDF Generation ══ */
+async function generatePDF() {
+  const spinner = document.getElementById('spinner');
+  spinner.classList.add('show');
+  document.body.classList.add('capturing');
+  if (document.activeElement) document.activeElement.blur();
+  try {
+    const { jsPDF } = window.jspdf;
+    const pdf = new jsPDF({ unit:'pt', format:'a4', orientation:'portrait' });
+    const pages = ['certPage1','certPage2','certPage3'];
+    for (let pi = 0; pi < pages.length; pi++) {
+      const el = document.getElementById(pages[pi]);
+      const canvas = await html2canvas(el, {
+        scale: 2.5, useCORS: true, backgroundColor:'#ffffff', logging:false,
+        onclone: (doc) => {
+          doc.querySelectorAll('[contenteditable]').forEach(n => {
+            n.style.background = 'transparent';
+            n.style.boxShadow = 'none';
+            n.style.outline = 'none';
+          });
+        }
+      });
+      const imgData = canvas.toDataURL('image/png');
+      const pdfW = pdf.internal.pageSize.getWidth();
+      const pdfH = pdf.internal.pageSize.getHeight();
+      if (pi > 0) pdf.addPage();
+      pdf.addImage(imgData, 'PNG', 0, 0, pdfW, pdfH);
+    }
+    pdf.save('Dronashield_Certificate_63_4_c.pdf');
+  } catch(e) {
+    alert('PDF generation failed: ' + e.message);
+    console.error(e);
+  } finally {
+    document.body.classList.remove('capturing');
+    spinner.classList.remove('show');
+  }
+}
+</script>
+</body>
+</html>
